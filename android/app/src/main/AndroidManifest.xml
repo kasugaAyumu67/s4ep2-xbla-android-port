@@ -5,7 +5,7 @@
     <uses-feature android:name="android.hardware.vulkan.level" android:required="false" />
 
     <application
-        android:label="Sonic 4"
+        android:label="Sonic 4 Episodio II"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
