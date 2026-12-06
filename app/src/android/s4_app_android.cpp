@@ -209,6 +209,13 @@ class S4App : public rex::ReXApp {
         lines.push_back("failed: " + entry.path().filename().string() + ": " + copy_ec.message());
         continue;
       }
+      // The internal files are private to the app (0600), and copy_file keeps that mode, so the phone's file manager
+      // could not open the copy ("Permission denied"). Make the copy readable like the logs are.
+      std::error_code perm_ec;
+      std::filesystem::permissions(dst,
+                                   std::filesystem::perms::owner_read | std::filesystem::perms::owner_write |
+                                       std::filesystem::perms::group_read | std::filesystem::perms::others_read,
+                                   std::filesystem::perm_options::replace, perm_ec);
       copied++;
       bytes += size;
       lines.push_back("copied: " + entry.path().filename().string() + " (" + std::to_string(size) + " bytes)");
