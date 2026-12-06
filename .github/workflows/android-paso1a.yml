@@ -1,0 +1,43 @@
+name: Android (Sonic 4 NX) paso 1a
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar secretos de datos del juego
+        env:
+          GAME_XEX_URL: ${{ secrets.GAME_XEX_URL }}
+          GAME_CPK_URL: ${{ secrets.GAME_CPK_URL }}
+        run: ./scripts/fetch_game_data.sh game_data
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Android SDK y NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 ndk;27.0.12077973 cmake;3.22.1'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compilar APK de depuración
+        working-directory: android
+        run: gradle :app:assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s4ep1-nx-paso1a-apk
+          path: android/app/build/outputs/apk/debug/*.apk

@@ -1,0 +1,13 @@
+s4ep1 - cambios de 2026-12-04 (version 2: las dos mejoras quedan DESACTIVADAS por defecto)
+
+Motivo: con la version 1 el juego bajo a 5-11 FPS (log del usuario). La contrapresion de audio hacia esperar al
+productor dentro del callback de audio del juego (9000 ms por cada 10 s) y los pasos del pacer cayeron de ~700 a ~300.
+
+Valores por defecto ahora:
+- audio_android_queue_margin = 0      (sin contrapresion; comportamiento anterior)
+- s4_android_pacer_hold_alternate = false  (regla original del hold de Present)
+
+Archivos: app/src/android/s4_aaudio_driver.cpp, app/src/android/s4_aaudio_driver.h,
+app/src/s4/s4_speed_diag.cpp, docs/progress-log.md (entrada 2026-12-04).
+Aplicar copiando sobre el repo, o con s4ep1-audio-rendimiento-2026-12-04.patch.
+Sin compilar (no hay NDK en el entorno de trabajo).

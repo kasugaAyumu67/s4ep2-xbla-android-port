@@ -1,0 +1,28 @@
+# Optimización Android para S4ep1-nx
+# Basado en configuraciones de ports de Android de alto rendimiento
+
+banjo_renderer = "renut"
+renut_gpu_backend = "vulkan" # Forzar Vulkan en Android
+gpu_plugin = "xenos"
+
+# FPS Y RESOLUCIÓN DINÁMICA - Optimización Clave
+banjo_renut_dynamic_resolution = true
+banjo_renut_dynamic_handheld_low = 400
+banjo_renut_dynamic_handheld_high = 540
+banjo_renut_dynamic_gpu_ms = 22.0  # Más alto = más estable, reacciona más lento a throttling
+banjo_renut_dynamic_steps = 4
+
+# Ajustes de renderizado
+banjo_renut_render_height_handheld = 400
+msaa_level = 0
+banjo_deko3d_depth_compression = true
+banjo_deko3d_zcull = true
+banjo_gpu_boost = true
+
+# Audio (Low latency hints)
+audio_sdl_burst_frames = 1 # Menos latencia (1 frame vs 2: reduce stuttering)
+
+# High refresh rate display support (2026-11-15: detect and use native refresh rate)
+# Supported values: 60, 90, 120, 144
+# Auto-detect based on display capability; set fixed value to override
+frame_cap_override = "auto" # "60", "90", "120", "144" or "auto"

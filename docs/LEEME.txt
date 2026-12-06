@@ -1,0 +1,11 @@
+Sonic 4 NX - Android - paso 1a (pipeline)
+
+Qué hace: APK que arranca con el icono de Sonic, verifica que los secretos GAME_XEX_URL y GAME_CPK_URL
+descargan y verifican los datos del juego, y compila con Gradle y NDK por GitHub Actions.
+
+Qué NO hace todavía: no arranca el juego. Eso es el paso 1b (plataforma Android en el CMake del repo NX,
+codegen desde default.xex, renderer Vulkan con plume).
+
+Cómo probar: en el repo privado, copiar android/, scripts/ y .github/ en la raíz; crear los secretos
+GAME_XEX_URL y GAME_CPK_URL; ejecutar el workflow "Android (Sonic 4 NX) paso 1a" y descargar el APK del artefacto.
+Si falla, mandar el log del paso que falló.

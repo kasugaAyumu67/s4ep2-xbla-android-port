@@ -1,0 +1,113 @@
+name: Android nativo (Sonic 4 NX) paso 2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar datos del juego desde secretos
+        env:
+          GAME_XEX_URL: ${{ secrets.GAME_XEX_URL }}
+          GAME_CPK_URL: ${{ secrets.GAME_CPK_URL }}
+        run: bash scripts/fetch_game_data.sh game_data
+
+      # Clave de firma fija (secreto del repo), igual que android.yml: asi cada APK se instala encima del anterior.
+      - name: Preparar clave de firma
+        env:
+          KEYSTORE_B64: ${{ secrets.S4_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/s4ep1-release.jks"
+
+      - name: Shaders precompilados desde secreto (opcional)
+        env:
+          SHIPPED_SHADERS_URL: ${{ secrets.SHIPPED_SHADERS_URL }}
+        run: bash scripts/fetch_shipped_shaders.sh
+
+      - name: Instalar LLVM 20 y dependencias del host
+        run: |
+          sudo apt-get update
+          wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+          sudo bash /tmp/llvm.sh 20
+          sudo apt-get install -y ninja-build cmake lld-20 pkg-config libx11-dev libx11-xcb-dev libxcb1-dev libxext-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxkbcommon-dev libwayland-dev libdbus-1-dev libudev-dev libasound2-dev libpulse-dev libgl-dev libvulkan-dev libxss-dev libxtst-dev libxfixes-dev libxxf86vm-dev
+
+      - name: Caché de la herramienta rexglue
+        uses: actions/cache@v4
+        with:
+          path: |
+            sdk/build-host
+            sdk/out
+          key: rexglue-host-llvm20-${{ runner.os }}-${{ hashFiles('sdk/**/*.cpp', 'sdk/**/*.h', 'sdk/**/*.hpp', 'sdk/**/CMakeLists.txt', 'sdk/**/*.cmake') }}
+          restore-keys: |
+            rexglue-host-llvm20-${{ runner.os }}-
+
+      - name: Caché del código generado
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/generated
+            out
+          key: codegen-${{ runner.os }}-${{ hashFiles('game_data/default.xex', 'app/renut_config.toml', 'app/renut_manifest.toml', 'sdk/**/*.cpp', 'sdk/**/*.h') }}
+          restore-keys: |
+            codegen-${{ runner.os }}-
+
+      - name: Codegen (host)
+        run: bash scripts/codegen_linux.sh
+
+      - name: Instalar NDK 28, CMake 3.31.6 y plataforma Android 35
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 ndk;28.2.13676358 cmake;3.31.6'
+
+      - name: Compilar el juego para arm64 Android
+        run: |
+          export PATH="$ANDROID_SDK_ROOT/cmake/3.31.6/bin:$PATH"
+          cmake --version
+          ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358" bash scripts/android_game_build.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+
+      - name: Generar wrapper de Gradle 8.11.1
+        working-directory: android
+        run: gradle wrapper --gradle-version 8.11.1
+
+      # Release firmado con la clave fija; versionCode = github.run_number (sube en cada ejecucion).
+      - name: Compilar APK firmado
+        working-directory: android
+        env:
+          S4_KEYSTORE_PATH: ${{ runner.temp }}/s4ep1-release.jks
+          S4_KEYSTORE_PASS: ${{ secrets.S4_KEYSTORE_PASS }}
+          S4_KEY_ALIAS: ${{ secrets.S4_KEY_ALIAS }}
+          S4_KEY_PASS: ${{ secrets.S4_KEY_PASS }}
+          S4_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Subir logs de compilación Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-native-logs
+          path: |
+            out/*.log
+          if-no-files-found: ignore
+
+      - name: Subir APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s4ep1-nx-apk
+          path: android/app/build/outputs/apk/release/*.apk

@@ -1,0 +1,69 @@
+name: Android (Sonic 4 NX) paso 1a
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar secretos de datos del juego
+        env:
+          GAME_XEX_URL: ${{ secrets.GAME_XEX_URL }}
+          GAME_CPK_URL: ${{ secrets.GAME_CPK_URL }}
+        run: bash scripts/fetch_game_data.sh game_data
+
+      # Clave de firma fija (guardada como secreto del repo). Con ella, cada APK puede
+      # instalarse encima del anterior sin borrar la app.
+      - name: Preparar clave de firma
+        env:
+          KEYSTORE_B64: ${{ secrets.S4_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/s4ep1-release.jks"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Android SDK y NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 ndk;27.0.12077973 cmake;3.22.1'
+
+      # validate-wrappers: false porque el repo trae un gradle-wrapper.jar de SDL3 que no es nuestro.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+
+      - name: Generar wrapper de Gradle 8.11.1
+        working-directory: android
+        run: gradle wrapper --gradle-version 8.11.1
+
+      # El numero de version sube solo con cada ejecucion (github.run_number).
+      - name: Compilar APK firmado
+        working-directory: android
+        env:
+          S4_KEYSTORE_PATH: ${{ runner.temp }}/s4ep1-release.jks
+          S4_KEYSTORE_PASS: ${{ secrets.S4_KEYSTORE_PASS }}
+          S4_KEY_ALIAS: ${{ secrets.S4_KEY_ALIAS }}
+          S4_KEY_PASS: ${{ secrets.S4_KEY_PASS }}
+          S4_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      # Publica el APK como Release de GitHub. En el telefono basta abrir el enlace y tocar "Instalar".
+      - name: Publicar Release con el APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$APK" "s4ep1-nx-v${{ github.run_number }}.apk"
+          gh release create "v${{ github.run_number }}" "s4ep1-nx-v${{ github.run_number }}.apk" \
+            --title "Sonic 4 NX build ${{ github.run_number }}" \
+            --notes "Instalar encima de la version anterior: abrir este APK en el telefono y tocar Instalar."
