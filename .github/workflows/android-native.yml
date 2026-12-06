@@ -15,8 +15,7 @@ jobs:
 
       - name: Descargar datos del juego desde secretos
         env:
-          GAME_XEX_URL: ${{ secrets.GAME_XEX_URL }}
-          GAME_CPK_URL: ${{ secrets.GAME_CPK_URL }}
+          GAME_DATA_TOKEN: ${{ secrets.GAME_DATA_TOKEN }}
         run: bash scripts/fetch_game_data.sh game_data
 
       # Clave de firma fija (secreto del repo), igual que android.yml: asi cada APK se instala encima del anterior.

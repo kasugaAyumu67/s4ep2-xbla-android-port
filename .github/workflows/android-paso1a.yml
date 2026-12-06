@@ -15,8 +15,7 @@ jobs:
 
       - name: Verificar secretos de datos del juego
         env:
-          GAME_XEX_URL: ${{ secrets.GAME_XEX_URL }}
-          GAME_CPK_URL: ${{ secrets.GAME_CPK_URL }}
+          GAME_DATA_TOKEN: ${{ secrets.GAME_DATA_TOKEN }}
         run: ./scripts/fetch_game_data.sh game_data
 
       - uses: actions/setup-java@v4

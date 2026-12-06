@@ -23,7 +23,7 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
     private static final int REQ_PICK_ZIP = 1;
     private static final String XEX_SHA256 =
-            "0a2525018d23e908cdcefd779e350d49f632f5773baf248108435cc8dac00a7b";
+            "30583685039e56080bb69d0856a9a938862ea05340a3e0faa9dd96eb424d8c90";
 
     private TextView status;
     private Button pick;
