@@ -20,13 +20,7 @@ add_library(renut SHARED
     # The game-speed line: frame pacer steps every 10 s ([s4 speed]). The Present counters in that line stay at 0
     # here: the Present hook that feeds them is Renut's (not built for Android). See docs/performance-plan.md.
     src/s4/s4_speed_diag.cpp
-    # S4ep1-nx (2026-12-05): log-only probe of the game image for the aspect constants (called from s4_speed_diag).
-    src/s4/s4_aspect_probe.cpp
-    # S4ep1-nx (2026-12-05): log-only probe of the callers of sub_821DAE18 (the 1280x720 viewport setup).
-    src/s4/s4_viewport_probe.cpp
-    src/s4/s4_struct_probe.cpp
     # S4ep1-nx (2026-12-05): log-only dump of the view setup structure written by sub_82488C98 (ultrawide analysis).
-    src/s4/s4_setup_probe.cpp
     # S4ep1-nx (2026-12-03): the game's audio on AAudio directly (SDL driver as fallback).
     src/android/s4_aaudio_driver.cpp
 )

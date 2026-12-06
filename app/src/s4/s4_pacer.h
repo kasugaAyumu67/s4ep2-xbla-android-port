@@ -5,7 +5,7 @@
 #include <cstdint>
 
 namespace s4 {
-// Entries into the frame pacer (sub_82488958), counted from boot; never reset.
+// Entries into the frame pacer (sub_828604B8), counted from boot; never reset.
 inline std::atomic<uint32_t> g_pacer_entries{0};
 // Presents that woke the frame thread (the game's own path), and those that did not because a deadline step had
 // already run since the previous Present (s4_pacer_fix), counted per 10 s window.

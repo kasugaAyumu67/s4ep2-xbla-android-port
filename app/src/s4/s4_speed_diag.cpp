@@ -1,4 +1,4 @@
-// S4ep1-nx (2026-11-15): the game-speed line. The frame pacer's per-frame step (sub_82488958) is counted here, for the
+// S4ep1-nx (2026-11-15): the game-speed line. The frame pacer's per-frame step (sub_828604B8) is counted here, for the
 // pacer fix in the Present hook (s4::g_pacer_entries, gpu/d3d/hooks/draw.cpp) and for one log line every 10 s of real
 // time: 600 pacer steps in 10 s is full speed. Trimmed for 0.5.0 from the slow-motion investigation's counters (the
 // main loop, deadline waits, D3D interrupts and swap-done callbacks; docs/progress-log.md, 2026-11-15).
@@ -26,10 +26,9 @@
 #include <unistd.h>
 #endif
 
-REX_EXTERN(__imp__sub_82488958);
+REX_EXTERN(__imp__sub_828604B8);
 
 namespace s4 {
-void AspectProbeOnce(uint8_t* base);  // src/s4/s4_aspect_probe.cpp
 }  // namespace s4
 
 namespace {
@@ -307,8 +306,7 @@ int64_t AddFrameSample(int64_t interval_ns, int64_t pacer_ns, int64_t cap_ns) {
 
 }  // namespace
 
-REX_HOOK_RAW(sub_82488958) {
-  s4::AspectProbeOnce(base);  // S4ep1-nx (2026-12-05): log only, once
+REX_HOOK_RAW(sub_828604B8) {
   g_pacer.fetch_add(1, std::memory_order_relaxed);
   s4::g_pacer_entries.fetch_add(1, std::memory_order_release);
   MaybeReport();
@@ -329,7 +327,7 @@ REX_HOOK_RAW(sub_82488958) {
     enter_ns = CapFrameStep(enter_ns);
   }
 #endif
-  __imp__sub_82488958(ctx, base);
+  __imp__sub_828604B8(ctx, base);
   const int64_t leave_ns = NowNs();
   g_frame_prev_entry_ns = enter_ns;
   g_frame_prev_pacer_ns = leave_ns - enter_ns;
@@ -346,6 +344,8 @@ REXCVAR_DEFINE_BOOL(s4_android_pacer_hold_alternate, false, "S4ep1-nx",
                     "steps fell from about 700 to about 300 per 10 s, so it stays off.");
 REXCVAR_DEFINE_BOOL(s4_android_pacer_hold_log, false, "S4ep1-nx",
                     "Android diagnostic: log each held Present (the 10 s line counts them anyway).");
+// Desactivado: 0x8249E2F8 es de Ep. I. El Present de Ep. II no esta identificado todavia.
+#if 0
 REX_EXTERN(__imp__sub_8249E2F8);
 namespace {
 constexpr uint32_t kFrameObjSlot = 0x82586118;
@@ -386,4 +386,5 @@ REX_HOOK_RAW(sub_8249E2F8) {
   }
   __imp__sub_8249E2F8(ctx, base);
 }
+#endif  // 0
 #endif
