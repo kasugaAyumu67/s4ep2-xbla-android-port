@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apk:
@@ -24,7 +24,7 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.S4_KEYSTORE_B64 }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/s4ep1-release.jks"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/s4ep2-release.jks"
 
       - uses: actions/setup-java@v4
         with:
@@ -49,20 +49,17 @@ jobs:
       - name: Compilar APK firmado
         working-directory: android
         env:
-          S4_KEYSTORE_PATH: ${{ runner.temp }}/s4ep1-release.jks
+          S4_KEYSTORE_PATH: ${{ runner.temp }}/s4ep2-release.jks
           S4_KEYSTORE_PASS: ${{ secrets.S4_KEYSTORE_PASS }}
           S4_KEY_ALIAS: ${{ secrets.S4_KEY_ALIAS }}
           S4_KEY_PASS: ${{ secrets.S4_KEY_PASS }}
           S4_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew :app:assembleRelease --no-daemon
 
-      # Publica el APK como Release de GitHub. En el telefono basta abrir el enlace y tocar "Instalar".
-      - name: Publicar Release con el APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
-          cp "$APK" "s4ep1-nx-v${{ github.run_number }}.apk"
-          gh release create "v${{ github.run_number }}" "s4ep1-nx-v${{ github.run_number }}.apk" \
-            --title "Sonic 4 NX build ${{ github.run_number }}" \
-            --notes "Instalar encima de la version anterior: abrir este APK en el telefono y tocar Instalar."
+      # Sube el APK como artefacto del workflow (no como Release). Caduca en 7 dias.
+      - name: Subir APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: s4ep2-nx-build-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 7
