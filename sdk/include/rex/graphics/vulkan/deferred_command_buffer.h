@@ -23,6 +23,24 @@ namespace rex::graphics::vulkan {
 
 class VulkanCommandProcessor;
 
+// S4ep2-XBLA-nx: the VK_EXT_extended_dynamic_state values the draw sets after binding its pipeline. The pipeline cache
+// takes them out of the pipeline key (pipeline_cache.cpp, s4_dynamic_pipeline_state), so pipelines that differ only in
+// these share one VkPipeline.
+struct ExtendedDynamicState {
+  VkCullModeFlags cull_mode = VK_CULL_MODE_NONE;
+  VkFrontFace front_face = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+  VkBool32 depth_write_enable = VK_FALSE;
+  VkCompareOp depth_compare_op = VK_COMPARE_OP_ALWAYS;
+  VkStencilOp front_fail_op = VK_STENCIL_OP_KEEP;
+  VkStencilOp front_pass_op = VK_STENCIL_OP_KEEP;
+  VkStencilOp front_depth_fail_op = VK_STENCIL_OP_KEEP;
+  VkCompareOp front_compare_op = VK_COMPARE_OP_ALWAYS;
+  VkStencilOp back_fail_op = VK_STENCIL_OP_KEEP;
+  VkStencilOp back_pass_op = VK_STENCIL_OP_KEEP;
+  VkStencilOp back_depth_fail_op = VK_STENCIL_OP_KEEP;
+  VkCompareOp back_compare_op = VK_COMPARE_OP_ALWAYS;
+};
+
 class DeferredCommandBuffer {
  public:
   DeferredCommandBuffer(const VulkanCommandProcessor& command_processor,
@@ -309,6 +327,12 @@ class DeferredCommandBuffer {
     args.depth_bias_slope_factor = depth_bias_slope_factor;
   }
 
+  void CmdVkSetExtendedDynamicState(const ExtendedDynamicState& values) {
+    auto* args = reinterpret_cast<ExtendedDynamicState*>(
+        WriteCommand(Command::kVkSetExtendedDynamicState, sizeof(ExtendedDynamicState)));
+    *args = values;
+  }
+
   void CmdVkSetScissor(uint32_t first_scissor, uint32_t scissor_count, const VkRect2D* scissors) {
     const size_t header_size = rex::align(sizeof(ArgsVkSetScissor), alignof(VkRect2D));
     uint8_t* args_ptr = reinterpret_cast<uint8_t*>(
@@ -376,6 +400,7 @@ class DeferredCommandBuffer {
     kVkResetQueryPool,
     kVkSetBlendConstants,
     kVkSetDepthBias,
+    kVkSetExtendedDynamicState,
     kVkSetScissor,
     kVkSetStencilCompareMask,
     kVkSetStencilReference,

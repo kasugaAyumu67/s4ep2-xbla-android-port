@@ -210,6 +210,11 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
     // #238.
     XE_UI_VULKAN_STRUCT_EXTENSION(EXT_memory_budget)
   }
+  if (get_physical_device_properties2_supported) {
+    // S4ep2-XBLA-nx: cull mode, front face, depth write and compare, and stencil operations are set per draw
+    // (pipeline_cache.cpp, s4_dynamic_pipeline_state). Requested whenever the device has it; the pipeline cache decides.
+    XE_UI_VULKAN_STRUCT_EXTENSION(EXT_extended_dynamic_state)
+  }
   if (get_physical_device_properties2_supported && REXCVAR_GET(vulkan_native_shader_features)) {
     // #456. Native renderer: dynamic blending and color write masks. Its three features are
     // enabled further down, only if the device provides them.
@@ -388,6 +393,10 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
   VulkanFeatures<VkPhysicalDeviceExtendedDynamicState3FeaturesEXT,
                  VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT>
       features_EXT_extended_dynamic_state3;
+  // S4ep2-XBLA-nx: VK_EXT_extended_dynamic_state (its only feature the pipeline cache uses).
+  VulkanFeatures<VkPhysicalDeviceExtendedDynamicStateFeaturesEXT,
+                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT>
+      features_EXT_extended_dynamic_state;
   VulkanFeatures<VkPhysicalDevicePipelineRobustnessFeaturesEXT,
                  VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT>
       features_EXT_pipeline_robustness;
@@ -438,6 +447,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
     }
     if (device->extensions_.ext_EXT_extended_dynamic_state3) {
       features_EXT_extended_dynamic_state3.Link(supported_features_2, device_create_info);
+    }
+    if (device->extensions_.ext_EXT_extended_dynamic_state) {
+      features_EXT_extended_dynamic_state.Link(supported_features_2, device_create_info);
     }
     if (device->extensions_.ext_KHR_pipeline_executable_properties) {
       features_KHR_pipeline_executable_properties.Link(supported_features_2, device_create_info);
@@ -827,6 +839,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
     XE_UI_VULKAN_FEATURE_2(features_EXT_extended_dynamic_state3, extendedDynamicState3ColorBlendEquation)
     XE_UI_VULKAN_FEATURE_2(features_EXT_extended_dynamic_state3, extendedDynamicState3ColorWriteMask)
   }
+  if (device->extensions_.ext_EXT_extended_dynamic_state) {
+    XE_UI_VULKAN_FEATURE_2(features_EXT_extended_dynamic_state, extendedDynamicState)
+  }
 
   if (device->extensions_.ext_EXT_pipeline_robustness) {
     XE_UI_VULKAN_FEATURE_2(features_EXT_pipeline_robustness, pipelineRobustness)
@@ -906,6 +921,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
   }
   if (device->extensions_.ext_KHR_swapchain) {
 #include <rex/ui/vulkan/functions/device_khr_swapchain.inc>
+  }
+  if (device->extensions_.ext_EXT_extended_dynamic_state) {
+#include <rex/ui/vulkan/functions/device_ext_extended_dynamic_state.inc>
   }
 #undef XE_UI_VULKAN_FUNCTION_PROMOTED
 

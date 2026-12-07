@@ -306,8 +306,63 @@ VulkanPipelineCache::~VulkanPipelineCache() {
   Shutdown();
 }
 
+// S4ep2-XBLA-nx (s4_dynamic_pipeline_state): moves the values that VK_EXT_extended_dynamic_state sets per draw out of the
+// description into `values`, and leaves in the description what the pipeline still needs as static state: the depth test
+// on or off (the float24 depth conversion depends on it, and so does the depth test enable), and the stencil test on or
+// off. What moved is set to canonical values in the description (no cull, counter-clockwise, no depth write, compare
+// NEVER when the depth test is on and ALWAYS when off, stencil KEEP and NEVER), so draws that differ only in it share one
+// VkPipeline. The static compare NEVER is overridden by the dynamic one on pipelines created in this mode.
+static void SplitExtendedDynamicState(PipelineDescription& description, ExtendedDynamicState& values) {
+  values.cull_mode = VK_CULL_MODE_NONE;
+  if (description.cull_front) {
+    values.cull_mode |= VK_CULL_MODE_FRONT_BIT;
+  }
+  if (description.cull_back) {
+    values.cull_mode |= VK_CULL_MODE_BACK_BIT;
+  }
+  values.front_face =
+      description.front_face_clockwise ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE;
+  values.depth_write_enable = description.depth_write_enable ? VK_TRUE : VK_FALSE;
+  values.depth_compare_op = VkCompareOp(uint32_t(VK_COMPARE_OP_NEVER) + uint32_t(description.depth_compare_op));
+  values.front_fail_op =
+      VkStencilOp(uint32_t(VK_STENCIL_OP_KEEP) + uint32_t(description.stencil_front_fail_op));
+  values.front_pass_op =
+      VkStencilOp(uint32_t(VK_STENCIL_OP_KEEP) + uint32_t(description.stencil_front_pass_op));
+  values.front_depth_fail_op =
+      VkStencilOp(uint32_t(VK_STENCIL_OP_KEEP) + uint32_t(description.stencil_front_depth_fail_op));
+  values.front_compare_op =
+      VkCompareOp(uint32_t(VK_COMPARE_OP_NEVER) + uint32_t(description.stencil_front_compare_op));
+  values.back_fail_op =
+      VkStencilOp(uint32_t(VK_STENCIL_OP_KEEP) + uint32_t(description.stencil_back_fail_op));
+  values.back_pass_op =
+      VkStencilOp(uint32_t(VK_STENCIL_OP_KEEP) + uint32_t(description.stencil_back_pass_op));
+  values.back_depth_fail_op =
+      VkStencilOp(uint32_t(VK_STENCIL_OP_KEEP) + uint32_t(description.stencil_back_depth_fail_op));
+  values.back_compare_op =
+      VkCompareOp(uint32_t(VK_COMPARE_OP_NEVER) + uint32_t(description.stencil_back_compare_op));
+
+  const bool depth_test_enabled =
+      description.depth_write_enable || description.depth_compare_op != xenos::CompareFunction::kAlways;
+  description.cull_front = 0;
+  description.cull_back = 0;
+  description.front_face_clockwise = 0;
+  description.depth_write_enable = 0;
+  description.depth_compare_op =
+      depth_test_enabled ? xenos::CompareFunction::kNever : xenos::CompareFunction::kAlways;
+  description.stencil_front_fail_op = xenos::StencilOp::kKeep;
+  description.stencil_front_pass_op = xenos::StencilOp::kKeep;
+  description.stencil_front_depth_fail_op = xenos::StencilOp::kKeep;
+  description.stencil_front_compare_op = xenos::CompareFunction::kNever;
+  description.stencil_back_fail_op = xenos::StencilOp::kKeep;
+  description.stencil_back_pass_op = xenos::StencilOp::kKeep;
+  description.stencil_back_depth_fail_op = xenos::StencilOp::kKeep;
+  description.stencil_back_compare_op = xenos::CompareFunction::kNever;
+}
+
 bool VulkanPipelineCache::Initialize() {
   const ui::vulkan::VulkanDevice* const vulkan_device = command_processor_.GetVulkanDevice();
+  dynamic_pipeline_state_ =
+      REXCVAR_GET(s4_dynamic_pipeline_state) && vulkan_device->properties().extendedDynamicState;
 
   bool edram_fragment_shader_interlock =
       render_target_cache_.GetPath() == RenderTargetCache::Path::kPixelShaderInterlock;
@@ -415,6 +470,15 @@ bool VulkanPipelineCache::Initialize() {
 REXCVAR_DEFINE_BOOL(s4_driver_pipeline_cache, true, "S4",
                     "Keep the Vulkan driver's pipeline cache on the device (shaders/vk_driver_pipeline_cache.bin) and "
                     "load it at start-up. false: pipelines are created without a driver cache.");
+
+// S4ep2-XBLA-nx (NFSMW's method, and Crash of the Titans' VK_EXT_extended_dynamic_state): cull mode, front face, depth write
+// and compare, and stencil operations are set per draw instead of being in each pipeline's key. One VkPipeline then serves
+// every draw that differs only in those. false: the pipelines carry them, as before. The storage files of the two modes
+// are separate (the API word of the header has a bit for it), so switching the flag starts the storage over.
+REXCVAR_DEFINE_BOOL(s4_dynamic_pipeline_state, true, "S4",
+                    "Set cull, front face, depth write and compare, and stencil operations per draw with "
+                    "VK_EXT_extended_dynamic_state, so pipelines that differ only in them are one pipeline. Needs the "
+                    "extension on the device; false: they are in the pipeline key, as before.");
 
 REXCVAR_DEFINE_BOOL(s4_persistent_pipeline_storage, true, "S4",
                     "Save the game's pipelines and shaders on the device and create the stored ones at start-up. "
@@ -578,7 +642,9 @@ void VulkanPipelineCache::InitializeShaderStorage(const std::filesystem::path& c
   pipeline_storage_file_flush_needed_ = false;
   // 'XEPS'.
   const uint32_t pipeline_storage_magic = 0x53504558;
-  const uint32_t pipeline_storage_magic_api = edram_fragment_shader_interlock ? 1u : 0u;
+  // Bit 1: the pipelines carry no per-draw state (s4_dynamic_pipeline_state), so their key differs.
+  const uint32_t pipeline_storage_magic_api =
+      (edram_fragment_shader_interlock ? 1u : 0u) | (dynamic_pipeline_state_ ? 2u : 0u);
   const uint32_t pipeline_storage_version_swapped = rex::byte_swap(
       std::max(PipelineDescription::kVersion, SpirvShaderTranslator::Modification::kVersion));
   struct {
@@ -1335,6 +1401,12 @@ bool VulkanPipelineCache::ConfigurePipeline(
         uint32_t(primitive_processing_result.tessellation_mode),
         uint32_t(primitive_processing_result.host_primitive_reset_enabled), render_pass_key.key);
     return false;
+  }
+  // S4ep2-XBLA-nx: the per-draw values leave the description (s4_dynamic_pipeline_state). Set on every draw, even when the
+  // pipeline is found in the cache, because the next draw may differ only in them.
+  dynamic_state_values_ = ExtendedDynamicState();
+  if (dynamic_pipeline_state_) {
+    SplitExtendedDynamicState(description, dynamic_state_values_);
   }
   if (last_pipeline_ && last_pipeline_->first == description) {
     VkPipeline last_pipeline = last_pipeline_->second.pipeline.load(std::memory_order_acquire);
@@ -3655,7 +3727,7 @@ bool VulkanPipelineCache::EnsurePipelineCreated(const PipelineCreationArguments&
     color_blend_state.pAttachments = color_blend_attachments;
   }
 
-  std::array<VkDynamicState, 7> dynamic_states;
+  std::array<VkDynamicState, 12> dynamic_states;
   VkPipelineDynamicStateCreateInfo dynamic_state;
   dynamic_state.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
   dynamic_state.pNext = nullptr;
@@ -3674,6 +3746,15 @@ bool VulkanPipelineCache::EnsurePipelineCreated(const PipelineCreationArguments&
     dynamic_states[dynamic_state.dynamicStateCount++] = VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK;
     dynamic_states[dynamic_state.dynamicStateCount++] = VK_DYNAMIC_STATE_STENCIL_WRITE_MASK;
     dynamic_states[dynamic_state.dynamicStateCount++] = VK_DYNAMIC_STATE_STENCIL_REFERENCE;
+  }
+
+  // S4ep2-XBLA-nx: set per draw (ExtendedDynamicState), so the static values above do not apply to these pipelines.
+  if (dynamic_pipeline_state_) {
+    dynamic_states[dynamic_state.dynamicStateCount++] = VK_DYNAMIC_STATE_CULL_MODE_EXT;
+    dynamic_states[dynamic_state.dynamicStateCount++] = VK_DYNAMIC_STATE_FRONT_FACE_EXT;
+    dynamic_states[dynamic_state.dynamicStateCount++] = VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE_EXT;
+    dynamic_states[dynamic_state.dynamicStateCount++] = VK_DYNAMIC_STATE_DEPTH_COMPARE_OP_EXT;
+    dynamic_states[dynamic_state.dynamicStateCount++] = VK_DYNAMIC_STATE_STENCIL_OP_EXT;
   }
 
   VkPipelineTessellationStateCreateInfo tessellation_state = {};

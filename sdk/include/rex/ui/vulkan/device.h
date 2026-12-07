@@ -194,6 +194,9 @@ class VulkanDevice {
     bool extendedDynamicState3ColorBlendEquation = false;
     bool extendedDynamicState3ColorWriteMask = false;
 
+    // VK_EXT_extended_dynamic_state (S4ep2-XBLA-nx): cull mode, front face, depth write and compare, stencil operations.
+    bool extendedDynamicState = false;
+
     // VK_KHR_pipeline_executable_properties (#270), diagnostic only (vulkan_pipeline_executable_info):
     // the driver's statistics of each compiled shader (registers, instructions, cycles).
     bool pipelineExecutableInfo = false;
@@ -231,6 +234,7 @@ class VulkanDevice {
     bool ext_1_3_KHR_dynamic_rendering = false;  // #55
     // Native renderer (dynamic blending and color write masks).
     bool ext_EXT_extended_dynamic_state3 = false;  // #456
+    bool ext_EXT_extended_dynamic_state = false;   // S4ep2-XBLA-nx: cull, depth and stencil per draw
     // Native renderer (banjo_gpu_robustness_off): robustness chosen per pipeline.
     bool ext_EXT_pipeline_robustness = false;  // #69
     // Diagnostic: per-shader driver statistics (vulkan_pipeline_executable_info).
@@ -256,6 +260,8 @@ class VulkanDevice {
 #include <rex/ui/vulkan/functions/device_1_3_khr_maintenance4.inc>
     // VK_KHR_dynamic_rendering (#55, promoted to 1.3)
 #include <rex/ui/vulkan/functions/device_1_3_khr_dynamic_rendering.inc>
+    // VK_EXT_extended_dynamic_state (S4ep2-XBLA-nx)
+#include <rex/ui/vulkan/functions/device_ext_extended_dynamic_state.inc>
 #undef XE_UI_VULKAN_FUNCTION_PROMOTED
 #undef XE_UI_VULKAN_FUNCTION
   };

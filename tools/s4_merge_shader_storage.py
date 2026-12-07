@@ -90,10 +90,14 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--xsh", nargs="*", default=[])
     ap.add_argument("--xpso", nargs="*", default=[])
+    # Must match the game's s4_dynamic_pipeline_state cvar (default on). The mode is a bit of the header's api word,
+    # so the two modes' files are not interchangeable and this tool only merges files of the one given here.
+    ap.add_argument("--dynamic", action="store_true",
+                    help="merge the files written with VK_EXT_extended_dynamic_state (api bit 2)")
     a = ap.parse_args()
     xxh3 = load_xxh3()
     os.makedirs(a.out, exist_ok=True)
-    api_value = 1 if a.api == "fsi" else 0
+    api_value = (1 if a.api == "fsi" else 0) | (2 if a.dynamic else 0)
 
     # Shader storage.
     merged, ucode_header = {}, None

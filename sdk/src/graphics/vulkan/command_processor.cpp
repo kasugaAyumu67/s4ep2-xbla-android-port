@@ -3964,6 +3964,11 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, uint32_t 
     current_guest_graphics_pipeline_ = pipeline;
     current_external_graphics_pipeline_ = VK_NULL_HANDLE;
   }
+  // S4ep2-XBLA-nx (s4_dynamic_pipeline_state): the values that the pipeline takes from the draw, not from its key. Set on every
+  // draw, after the bind, so a draw that differs only in them reuses the same pipeline.
+  if (pipeline_cache_->dynamic_pipeline_state()) {
+    deferred_command_buffer_.CmdVkSetExtendedDynamicState(pipeline_cache_->dynamic_state_values());
+  }
 
   // Update the graphics pipeline, and if the new graphics pipeline has a
   // different layout, invalidate incompatible descriptor sets before updating

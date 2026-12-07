@@ -283,6 +283,18 @@ void DeferredCommandBuffer::Execute(VkCommandBuffer command_buffer) {
                               args.depth_bias_clamp, args.depth_bias_slope_factor);
       } break;
 
+      case Command::kVkSetExtendedDynamicState: {
+        auto& values = *reinterpret_cast<const ExtendedDynamicState*>(stream);
+        dfn.vkCmdSetCullModeEXT(command_buffer, values.cull_mode);
+        dfn.vkCmdSetFrontFaceEXT(command_buffer, values.front_face);
+        dfn.vkCmdSetDepthWriteEnableEXT(command_buffer, values.depth_write_enable);
+        dfn.vkCmdSetDepthCompareOpEXT(command_buffer, values.depth_compare_op);
+        dfn.vkCmdSetStencilOpEXT(command_buffer, VK_STENCIL_FACE_FRONT_BIT, values.front_fail_op,
+                                 values.front_pass_op, values.front_depth_fail_op, values.front_compare_op);
+        dfn.vkCmdSetStencilOpEXT(command_buffer, VK_STENCIL_FACE_BACK_BIT, values.back_fail_op,
+                                 values.back_pass_op, values.back_depth_fail_op, values.back_compare_op);
+      } break;
+
       case Command::kVkSetScissor: {
         auto& args = *reinterpret_cast<const ArgsVkSetScissor*>(stream);
         dfn.vkCmdSetScissor(command_buffer, args.first_scissor, args.scissor_count,

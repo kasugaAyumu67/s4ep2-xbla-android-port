@@ -29,6 +29,7 @@
 #include <vector>
 
 #include <rex/graphics/pipeline/shader/spirv_translator.h>
+#include <rex/graphics/vulkan/deferred_command_buffer.h>
 #include <rex/hash.h>
 #include <rex/platform.h>
 #include <rex/thread.h>
@@ -78,6 +79,11 @@ class VulkanPipelineCache {
 
   // Retrieves the shader modification for the current state. The shader must
   // have microcode analyzed.
+  // S4ep2-XBLA-nx: true when cull, depth write and compare, and stencil operations are set per draw (the pipelines do
+  // not carry them). The draw sets dynamic_state_values() after binding its pipeline.
+  bool dynamic_pipeline_state() const { return dynamic_pipeline_state_; }
+  const ExtendedDynamicState& dynamic_state_values() const { return dynamic_state_values_; }
+
   SpirvShaderTranslator::Modification GetCurrentVertexShaderModification(
       const Shader& shader, Shader::HostVertexShaderType host_vertex_shader_type,
       uint32_t interpolator_mask, bool ps_param_gen_used) const;
@@ -438,6 +444,10 @@ class VulkanPipelineCache {
   void MaybeSaveDriverPipelineCacheLocked();
   VkPipelineCache driver_pipeline_cache_ = VK_NULL_HANDLE;
   std::filesystem::path driver_pipeline_cache_path_;
+
+  // S4ep2-XBLA-nx: the per-draw values of VK_EXT_extended_dynamic_state (see dynamic_pipeline_state()).
+  bool dynamic_pipeline_state_ = false;
+  ExtendedDynamicState dynamic_state_values_;
   std::mutex driver_pipeline_cache_lock_;
   uint32_t driver_pipeline_creates_since_save_ = 0;
   std::chrono::steady_clock::time_point driver_pipeline_cache_last_save_{};
